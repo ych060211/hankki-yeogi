@@ -1,0 +1,33 @@
+.main { padding-block: 1.5rem 3rem; }
+.main p, .main dd { overflow-wrap: anywhere; word-break: keep-all; line-height: 1.6; }
+.main a, .back { color: var(--green); text-underline-offset: .2em; }
+.hero { margin-block: 1rem 1.25rem; }
+.hero p, .row p, .review time { color: var(--muted); }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem; }
+.card { min-width: 0; display: grid; align-content: start; gap: .85rem; padding: clamp(1rem, 3vw, 1.4rem); background: white; border: 1px solid var(--line); border-radius: 16px; }
+.card h2 { font-size: 1.3rem; }
+.promotion { padding: .8rem 1rem; border-radius: 10px; background: var(--pale); white-space: pre-wrap; }
+.facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .55rem 1rem; margin: 0; align-items: baseline; }
+.facts dt { font-weight: 700; }
+.facts dd { margin: 0; white-space: pre-wrap; }
+.map { position: relative; min-height: 250px; background: var(--pale); border-radius: 10px; overflow: hidden; isolation: isolate; }
+.mapCanvas, .mapStatus { position: absolute; inset: 0; }
+.mapCanvas { z-index: 0; }
+.mapStatus { z-index: 1; display: grid; place-items: center; padding: 1rem; background: var(--pale); text-align: center; }
+.row, .actions { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem 1rem; }
+.row { justify-content: space-between; }
+.form { display: grid; gap: .65rem; max-width: 38rem; }
+.form label { display: grid; gap: .3rem; font-weight: 650; }
+.form input, .form textarea, .form select, .card button {
+  min-height: 42px; padding: .55rem .75rem; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: white; font: inherit;
+}
+.form select { appearance: auto; width: max-content; }
+.form textarea { resize: vertical; }
+.card .primary { background: var(--green); color: white; }
+.card button:disabled { opacity: .65; }
+.notice { padding: .6rem .8rem; background: var(--pale); border-radius: 8px; }
+.notice[data-error=true] { background: #fbece9; color: #822d23; }
+.review { display: grid; gap: .45rem; padding-top: .8rem; border-top: 1px solid var(--line); }
+.review p { white-space: pre-wrap; }
+@media (max-width: 740px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+.brand { color: inherit; text-decoration: none; }
