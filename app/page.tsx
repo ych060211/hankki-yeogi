@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { loadKakaoMaps, position, type MapConnection } from "./kakao-map";
+import { clearCurrentLocation, getCurrentLocation, type CurrentLocation } from "./current-location";
 import {
   categories, categoryIcons, regions, restaurantsChanged, searchText, selectRestaurants, sortRestaurants,
   type Point, type Restaurant, type RestaurantSearch, type RestaurantSort,
@@ -16,6 +17,10 @@ const defaultSearch: RestaurantSearch = { kind: "all", label: "전체", center: 
 type RestaurantFeed = { status: "loading" } | { status: "error"; message: string }
   | { status: "ready"; restaurants: Restaurant[] };
 const noRestaurants: Restaurant[] = [];
+type LocationOverlays = {
+  marker: InstanceType<MapConnection["maps"]["CustomOverlay"]>;
+  accuracy: InstanceType<MapConnection["maps"]["Circle"]>;
+};
 
 export default function Home() {
   const router = useRouter();
@@ -26,8 +31,12 @@ export default function Home() {
   const [mapReady, setMapReady] = useState(false);
   const [query, setQuery] = useState("");
   const [area, setArea] = useState<RestaurantSearch>(defaultSearch);
-  const [currentLocation, setCurrentLocation] = useState<Point>();
+  const [currentLocation, setCurrentLocation] = useState<CurrentLocation>();
   const locationRequest = useRef(0);
+  const locating = useRef(false);
+  const locationOverlays = useRef<LocationOverlays>(undefined);
+  const [locationStatus, setLocationStatus] = useState<"idle" | "loading" | "error">("idle");
+  const [locationError, setLocationError] = useState("");
   const [category, setCategory] = useState<(typeof categories)[number] | "전체">("전체");
   const [sort, setSort] = useState<RestaurantSort>("distance");
   const [feed, setFeed] = useState<RestaurantFeed>({ status: "loading" });
@@ -169,13 +178,51 @@ export default function Home() {
         marker.setMap(null);
       };
     });
-    const current = currentLocation ? new maps.Marker({ position: position(maps, currentLocation), title: "현재 위치" }) : undefined;
-    current?.setMap(map);
-    return () => {
-      markers.forEach((remove) => remove());
-      current?.setMap(null);
-    };
-  }, [connection, currentLocation, router, visible]);
+    return () => markers.forEach((remove) => remove());
+  }, [connection, router, visible]);
+
+  useEffect(() => () => {
+    locationOverlays.current?.marker.setMap(null);
+    locationOverlays.current?.accuracy.setMap(null);
+    locationOverlays.current = undefined;
+  }, [connection]);
+
+  useEffect(() => {
+    if (!connection || !currentLocation) {
+      locationOverlays.current?.marker.setMap(null);
+      locationOverlays.current?.accuracy.setMap(null);
+      return;
+    }
+
+    const { maps, map } = connection;
+    const center = position(maps, currentLocation);
+    const radius = currentLocation.accuracyMeters;
+    const hasAccuracy = Number.isFinite(radius) && radius > 0;
+
+    if (!locationOverlays.current) {
+      const dot = document.createElement("div");
+      dot.className = "map-location-dot";
+      dot.setAttribute("aria-hidden", "true");
+      locationOverlays.current = {
+        marker: new maps.CustomOverlay({ position: center, content: dot, xAnchor: 0.5, yAnchor: 0.5, zIndex: 3 }),
+        accuracy: new maps.Circle({
+          center, radius: hasAccuracy ? radius : 1, strokeWeight: 1, strokeColor: "#2563eb",
+          strokeOpacity: 0.45, fillColor: "#2563eb", fillOpacity: 0.14,
+        }),
+      };
+    }
+    const { marker, accuracy } = locationOverlays.current;
+    marker.setPosition(center);
+    marker.setMap(map);
+    accuracy.setPosition(center);
+    if (hasAccuracy) accuracy.setRadius(radius);
+    accuracy.setMap(hasAccuracy ? map : null);
+    map.setCenter(center);
+  }, [connection, currentLocation]);
+
+  useEffect(() => () => {
+    locationRequest.current++;
+  }, []);
 
   function changeArea(next: RestaurantSearch) {
     setArea(next);
@@ -224,33 +271,35 @@ export default function Home() {
     }
   }
 
-  function locate() {
+  async function locate() {
+    if (locating.current) return;
+    locating.current = true;
     const token = ++locationRequest.current;
-    if (currentLocation) {
+    setLocationStatus("loading");
+    setLocationError("");
+    try {
+      const point = await getCurrentLocation();
+      if (token !== locationRequest.current) return;
+      setCurrentLocation(point);
+      setSort("distance");
+      setLocationStatus("idle");
+    } catch (error) {
+      if (token !== locationRequest.current) return;
       setCurrentLocation(undefined);
-      setStatus("");
+      setLocationStatus("error");
+      setLocationError(error instanceof Error ? error.message : "현재 위치를 확인하지 못했어요. 다시 시도해 주세요.");
+    } finally {
+      locating.current = false;
+    }
+  }
+
+  function toggleLocation() {
+    if (currentLocation) {
+      clearCurrentLocation();
+      setCurrentLocation(undefined);
       return;
     }
-    if (!navigator.geolocation) {
-      setStatus("이 브라우저에서는 현재 위치를 사용할 수 없어요.");
-      return;
-    }
-    setStatus("현재 위치를 확인하는 중이에요…");
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => {
-        if (token !== locationRequest.current) return;
-        setCurrentLocation({ lat: coords.latitude, lng: coords.longitude });
-        setSort("distance");
-        setStatus("");
-      },
-      (error) => {
-        if (token !== locationRequest.current) return;
-        setStatus(error.code === 1
-          ? "위치 접근이 차단됐어요. 브라우저에서 위치 권한을 허용해 주세요."
-          : "현재 위치를 확인하지 못했어요. 잠시 후 다시 시도해 주세요.");
-      },
-      { timeout: 10000, maximumAge: 60000 },
-    );
+    void locate();
   }
 
   const mapMessage = !kakaoKey
@@ -271,7 +320,7 @@ export default function Home() {
           <label className="visually-hidden" htmlFor="region">음식점 또는 지역 검색</label>
           <input id="region" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="음식점 이름 또는 지역 이름" maxLength={100} />
           <button className="primary" type="submit" disabled={feed.status === "loading"}>검색</button>
-          <button type="button" aria-pressed={Boolean(currentLocation)} onClick={locate}><span aria-hidden="true">◎</span> {currentLocation ? "현재 위치 해제" : "현재 위치"}</button>
+          <button type="button" aria-pressed={Boolean(currentLocation)} disabled={locationStatus === "loading"} onClick={toggleLocation}><span aria-hidden="true">◎</span> {locationStatus === "loading" ? "위치 확인 중…" : currentLocation ? "현재 위치 해제" : "현재 위치"}</button>
         </form>
         <div className="discovery-actions">
           <div className="quick-links" role="group" aria-label="빠른 지역 선택">
@@ -338,6 +387,16 @@ export default function Home() {
             {mapReady && !mapMessage && (
               <div className="map-label">{area.label}</div>
             )}
+            <div className="map-location-controls">
+              <div className="map-location-status" role="status">
+                {locationStatus === "loading" ? "현재 위치를 확인하는 중이에요…" : locationError}
+              </div>
+              {mapReady && !mapMessage && (
+                <button className="filter-chip" type="button" disabled={locationStatus === "loading"} onClick={locate}>
+                  <span aria-hidden="true">◎</span> {locationStatus === "error" ? "현재 위치 다시 시도" : "현재 위치로 이동"}
+                </button>
+              )}
+            </div>
           </section>
         </div>
       </main>

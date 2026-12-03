@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { database } from "../../lib/operator";
-import type { Restaurant } from "../../restaurants";
+import { isValidPoint, type Restaurant } from "../../restaurants";
 import { RestaurantMap } from "./restaurant-map";
 import { Reviews } from "./reviews";
 import styles from "./detail.module.css";
@@ -54,7 +54,7 @@ export default async function RestaurantPage({ params }: { params: Promise<{ id:
           <section className={styles.card} aria-labelledby="restaurant-location">
             <h2 id="restaurant-location">음식점 위치</h2>
             <RestaurantMap key={id} name={restaurant.name} lat={restaurant.lat} lng={restaurant.lng} />
-            <a className={styles.back} href={mapLink} target="_blank" rel="noreferrer">카카오맵에서 위치 보기</a>
+            {isValidPoint(restaurant) && <a className={styles.back} href={mapLink} target="_blank" rel="noreferrer">카카오맵에서 위치 보기</a>}
           </section>
         </div>
         <Reviews key={id} id={id} />

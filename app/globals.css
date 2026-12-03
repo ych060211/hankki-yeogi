@@ -81,6 +81,10 @@ select { appearance: none; padding-right: 2rem; }
 .map-notice > span { color: var(--green); font-size: 1.5rem; }
 .map-notice p { color: var(--muted); line-height: 1.55; }
 .map-label { position: absolute; top: 1rem; left: 1rem; z-index: 2; border: 1px solid var(--line); border-radius: 8px; background: white; padding: .55rem .75rem; font-weight: 700; pointer-events: none; }
+.map-location-controls { position: absolute; right: 1rem; bottom: 2rem; z-index: 2; display: grid; justify-items: end; gap: .5rem; max-width: calc(100% - 2rem); pointer-events: none; }
+.map-location-controls button { pointer-events: auto; }
+.map-location-status:not(:empty) { max-width: 20rem; padding: .55rem .75rem; border: 1px solid var(--line); border-radius: 8px; background: white; font-size: .875rem; line-height: 1.45; }
+.map-location-dot { width: 16px; height: 16px; border: 2px solid white; border-radius: 50%; background: #2563eb; box-shadow: 0 0 0 1px #2563eb; pointer-events: none; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (max-width: 740px) {
   .wrap { width: calc(100% - 32px); }

@@ -10,12 +10,23 @@ type MapInstance = {
   setBounds(bounds: Bounds): void;
 };
 type Marker = { setMap(map: MapInstance | null): void };
+type LocationOverlay = Marker & { setPosition(position: LatLng): void };
 
 type Maps = {
   load(callback: () => void): void;
   LatLng: new (lat: number, lng: number) => LatLng;
   Map: new (element: HTMLElement, options: { center: LatLng; level: number }) => MapInstance;
   Marker: new (options: { position: LatLng; title: string; clickable?: boolean }) => Marker;
+  CustomOverlay: new (options: {
+    position: LatLng; content: HTMLElement; xAnchor: number; yAnchor: number; zIndex: number;
+  }) => LocationOverlay;
+  Circle: new (options: {
+    center: LatLng; radius: number; strokeWeight: number; strokeColor: string;
+    strokeOpacity: number; fillColor: string; fillOpacity: number;
+  }) => LocationOverlay & { setRadius(radius: number): void };
+  Polyline: new (options: {
+    path: LatLng[]; strokeWeight: number; strokeColor: string; strokeOpacity: number;
+  }) => { setMap(map: MapInstance | null): void };
   LatLngBounds: new () => Bounds;
   InfoWindow: new (options: { position: LatLng; content: HTMLElement; removable: boolean }) => {
     open(map: MapInstance): void;

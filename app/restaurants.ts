@@ -1,5 +1,12 @@
 export type Point = { lat: number; lng: number };
 
+export function isValidPoint(value: unknown): value is Point {
+  if (!value || typeof value !== "object") return false;
+  const { lat, lng } = value as Partial<Point>;
+  return typeof lat === "number" && lat >= -90 && lat <= 90
+    && typeof lng === "number" && lng >= -180 && lng <= 180;
+}
+
 export const categories = ["한식", "중식", "일식", "양식", "분식", "카페·디저트"] as const;
 type Category = (typeof categories)[number];
 
