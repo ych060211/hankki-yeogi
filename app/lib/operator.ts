@@ -28,12 +28,16 @@ export function operatorFailure(error: unknown) {
     : operatorResponse({ error: "요청을 처리하지 못했어요. 데이터베이스 연결과 초기 SQL 적용 상태를 확인해 주세요." }, 503);
 }
 
-export async function readOperatorForm(request: Request) {
+export function requireSameOrigin(request: Request) {
   const url = new URL(request.url);
   const host = request.headers.get("host") ?? url.host;
   if (request.headers.get("origin") !== `${url.protocol}//${host}`) {
     throw new OperatorError(403, "같은 사이트에서 요청해 주세요.");
   }
+}
+
+export async function readOperatorForm(request: Request) {
+  requireSameOrigin(request);
   const body = await request.json().catch(() => null);
   if (!body || typeof body !== "object" || Array.isArray(body)) {
     throw new OperatorError(400, "입력값을 확인해 주세요.");

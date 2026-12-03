@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { categories, categoryIcons, notifyRestaurantsChanged } from "../restaurants";
+import { isCalendarDate, partnershipFields, type Partnership } from "../partnerships";
+import { PartnershipEditor, type PartnershipDraft, type PartnershipEditorState } from "./partnership-editor";
 import styles from "./operator.module.css";
 
 const fields = [
@@ -18,10 +20,11 @@ type Form = typeof empty;
 type Restaurant = Omit<Form, "price"> & { id: string; price: number; latitude: number; longitude: number };
 type Notice = { text: string; error?: boolean };
 const won = new Intl.NumberFormat("ko-KR");
+const emptyPartnerships: PartnershipEditorState = { status: "ready", enabled: false, rows: [], originalCount: 0, dirty: false };
 
-async function api<T>(path: string, method = "GET", data?: object): Promise<T> {
+async function api<T>(path: string, method = "GET", data?: object, signal?: AbortSignal): Promise<T> {
   const response = await fetch(`/api/operator/${path}`, {
-    method,
+    method, signal,
     ...(data && { headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) }),
   });
   const result = await response.json().catch(() => null);
@@ -40,6 +43,10 @@ export default function OperatorPage() {
   const [notice, setNotice] = useState<Notice>();
   const [listError, setListError] = useState("");
   const [addressMatch, setAddressMatch] = useState("");
+  const [partnerships, setPartnerships] = useState<PartnershipEditorState>(emptyPartnerships);
+  const partnershipRead = useRef<AbortController>(null);
+  const draftId = useRef(0);
+  const saving = useRef(false);
 
   const report = (error: unknown) => setNotice({ text: error instanceof Error ? error.message : "요청에 실패했어요.", error: true });
 
@@ -63,7 +70,7 @@ export default function OperatorPage() {
       setEmail(null);
       report(error);
     });
-    return () => { active = false; };
+    return () => { active = false; partnershipRead.current?.abort(); };
   }, []);
 
   async function run(task: () => Promise<void>) {
@@ -88,10 +95,33 @@ export default function OperatorPage() {
   }
 
   function reset() {
+    partnershipRead.current?.abort();
+    setPartnerships(emptyPartnerships);
     setEditing(undefined);
     setForm(empty);
     setPromotionApproved(false);
     setAddressMatch("");
+  }
+
+  function newPartnership(): PartnershipDraft {
+    return { key: `draft-${++draftId.current}`, organizationName: "", benefit: "", eligibilityConditions: "", startsOn: "", endsOn: "" };
+  }
+
+  async function loadPartnerships(id: string) {
+    partnershipRead.current?.abort();
+    const controller = new AbortController();
+    const { signal } = controller;
+    partnershipRead.current = controller;
+    setPartnerships({ status: "loading" });
+    try {
+      const data = await api<{ partnerships: Partnership[] }>(`restaurants/${id}/partnerships`, "GET", undefined, signal);
+      if (!Array.isArray(data?.partnerships) || data.partnerships.some((item) => !item?.id)) throw new Error();
+      if (signal.aborted) return;
+      const rows = data.partnerships.map((row) => ({ ...row, key: row.id }));
+      setPartnerships({ status: "ready", enabled: rows.length > 0, rows, originalCount: rows.length, dirty: false });
+    } catch {
+      if (!signal.aborted) setPartnerships({ status: "error" });
+    }
   }
 
   function checkAddress() {
@@ -119,13 +149,38 @@ export default function OperatorPage() {
 
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (saving.current || pending) return;
+    let submitted: Partnership[] | undefined;
+    if (partnerships.status === "ready" && partnerships.dirty) {
+      submitted = partnerships.enabled ? partnerships.rows.map(({ id, organizationName, benefit, eligibilityConditions, startsOn, endsOn }) =>
+        ({ id, organizationName: organizationName.trim(), benefit: benefit.trim(), eligibilityConditions: eligibilityConditions.trim(), startsOn, endsOn })) : [];
+
+      for (const [index, row] of submitted.entries()) {
+        for (const key of Object.keys(partnershipFields) as (keyof typeof partnershipFields)[]) {
+          const { label, max } = partnershipFields[key];
+          if (!row[key] || row[key].length > max) {
+            return report(new Error(`제휴 ${index + 1}의 ${label}을(를) 1~${max}자 이내로 입력해 주세요.`));
+          }
+        }
+        if (!isCalendarDate(row.startsOn) || !isCalendarDate(row.endsOn) || row.endsOn < row.startsOn) {
+          return report(new Error(`제휴 ${index + 1}의 시작일과 종료일을 확인해 주세요. 종료일은 시작일보다 빠를 수 없어요.`));
+        }
+      }
+      if (!submitted.length && partnerships.originalCount > 0 &&
+        !window.confirm("저장하면 기존 제휴 정보가 모두 삭제됩니다. 계속할까요?")) return;
+    }
+
+    saving.current = true;
     void run(async () => {
-      await api("restaurants", editing ? "PATCH" : "POST", { ...form, id: editing, price: Number(form.price), promotionApproved });
+      await api("restaurants", editing ? "PATCH" : "POST", {
+        ...form, id: editing, price: Number(form.price), promotionApproved,
+        ...(submitted !== undefined && { partnerships: submitted }),
+      });
       notifyRestaurantsChanged();
       setNotice({ text: editing ? "음식점 정보를 수정했어요." : "음식점을 등록했어요." });
       reset();
       await refresh();
-    });
+    }).finally(() => { saving.current = false; });
   }
 
   function remove(restaurant: Restaurant) {
@@ -225,6 +280,8 @@ export default function OperatorPage() {
                   </label>
                   <p id="promotion-help">승인하고 저장한 문구만 공개됩니다. 기존 소개문을 내리려면 편집창을 비우고 승인한 뒤 저장하세요.</p>
                 </section>
+                <PartnershipEditor state={partnerships} onChange={setPartnerships}
+                  onRetry={() => { if (editing) void loadPartnerships(editing); }} newRow={newPartnership} />
                 <div className={styles.actions}>
                   <button className={styles.primary}>{editing ? "수정 저장" : "음식점 등록"}</button>
                   {editing && <button type="button" onClick={reset}>수정 취소</button>}
@@ -247,6 +304,7 @@ export default function OperatorPage() {
                     <button type="button" disabled={pending} onClick={() => {
                       const { name, address, category, menu, price, hours, closedDays, features, atmosphere, priceRange, promotion } = restaurant;
                       setEditing(restaurant.id);
+                      void loadPartnerships(restaurant.id);
                       setForm({ name, address, category, menu, price: String(price), hours, closedDays, features, atmosphere, priceRange, promotion });
                       setPromotionApproved(false);
                       setAddressMatch("");

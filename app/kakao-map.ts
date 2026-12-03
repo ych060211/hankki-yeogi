@@ -1,6 +1,7 @@
 import type { Point } from "./restaurants";
 
 type LatLng = object;
+type MarkerImage = object;
 type Bounds = { extend(position: LatLng): void };
 type MapInstance = {
   setCenter(position: LatLng): void;
@@ -16,7 +17,10 @@ type Maps = {
   load(callback: () => void): void;
   LatLng: new (lat: number, lng: number) => LatLng;
   Map: new (element: HTMLElement, options: { center: LatLng; level: number }) => MapInstance;
-  Marker: new (options: { position: LatLng; title: string; clickable?: boolean }) => Marker;
+  Marker: new (options: { position: LatLng; title: string; clickable?: boolean; image?: MarkerImage }) => Marker;
+  MarkerImage: new (src: string, size: object, options: { offset: object }) => MarkerImage;
+  Size: new (width: number, height: number) => object;
+  Point: new (x: number, y: number) => object;
   CustomOverlay: new (options: {
     position: LatLng; content: HTMLElement; xAnchor: number; yAnchor: number; zIndex: number;
   }) => LocationOverlay;

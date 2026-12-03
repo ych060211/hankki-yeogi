@@ -1,7 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { database } from "../../lib/operator";
+import { seoulDate, type Partnership } from "../../partnerships";
 import { isValidPoint, type Restaurant } from "../../restaurants";
+import { FavoriteButton } from "./favorite-button";
+import { PartnershipInformation } from "./partnership-information";
 import { RestaurantMap } from "./restaurant-map";
 import { Reviews } from "./reviews";
 import styles from "./detail.module.css";
@@ -29,6 +32,8 @@ export default async function RestaurantPage({ params }: { params: Promise<{ id:
   }
   if (!restaurant) notFound();
 
+  const date = seoulDate();
+  const partnerships = await readActivePartnerships(id, date);
   const mapLink = `https://map.kakao.com/link/map/${encodeURIComponent(restaurant.name)},${restaurant.lat},${restaurant.lng}`;
   return (
     <>
@@ -37,7 +42,7 @@ export default async function RestaurantPage({ params }: { params: Promise<{ id:
         <Link className={styles.back} href="/">음식점 탐색</Link>
         <div className={styles.hero}>
           <p>{restaurant.category}</p>
-          <h1>{restaurant.name}</h1>
+          <FavoriteButton key={id} restaurantId={restaurant.id} name={restaurant.name} />
           <p>{restaurant.address}</p>
         </div>
         <div className={styles.grid}>
@@ -50,6 +55,7 @@ export default async function RestaurantPage({ params }: { params: Promise<{ id:
               <dt>휴무일</dt><dd>{restaurant.closedDays}</dd>
               <dt>주요 특징</dt><dd>{restaurant.features || "등록된 정보가 없습니다."}</dd>
             </dl>
+            <PartnershipInformation date={date} partnerships={partnerships} />
           </section>
           <section className={styles.card} aria-labelledby="restaurant-location">
             <h2 id="restaurant-location">음식점 위치</h2>
@@ -61,4 +67,20 @@ export default async function RestaurantPage({ params }: { params: Promise<{ id:
       </main>
     </>
   );
+}
+
+async function readActivePartnerships(restaurantId: string, date: string): Promise<Partnership[] | null> {
+  try {
+    return await database()`
+      SELECT id, organization_name AS "organizationName", benefit,
+             eligibility_conditions AS "eligibilityConditions",
+             to_char(starts_on, 'YYYY-MM-DD') AS "startsOn",
+             to_char(ends_on, 'YYYY-MM-DD') AS "endsOn"
+      FROM restaurant_partnerships
+      WHERE restaurant_id = ${restaurantId} AND ${date}::date BETWEEN starts_on AND ends_on
+      ORDER BY ends_on, organization_name, id
+    ` as Partnership[];
+  } catch {
+    return null;
+  }
 }

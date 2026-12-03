@@ -1,0 +1,17 @@
+.page { display: grid; gap: 1rem; }
+.savedList { list-style: none; margin: 0; padding: 0; }
+.savedRow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; align-items: center; padding-block: .7rem; border-top: 1px solid var(--line); }
+.savedLink { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .75rem; text-decoration: none; }
+.savedLink:hover strong { text-decoration: underline; }
+.savedRow button.removeFavorite {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #d99b00;
+  font-size: 30px;
+  line-height: 1;
+}
+.savedRow button.removeFavorite:hover:not(:disabled) { background: var(--pale); }

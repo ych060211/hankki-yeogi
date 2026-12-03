@@ -2,6 +2,28 @@
 .main p, .main dd { overflow-wrap: anywhere; word-break: keep-all; line-height: 1.6; }
 .main a, .back { color: var(--green); text-underline-offset: .2em; }
 .hero { margin-block: 1rem 1.25rem; }
+.heroTitle { display: flex; align-items: center; gap: .35rem; }
+.heroTitle h1 { min-width: 0; margin-block: .4rem; overflow-wrap: anywhere; }
+.favorite {
+  appearance: none;
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink);
+  font-size: 30px;
+  line-height: 1;
+  cursor: pointer;
+}
+.favorite[aria-pressed=true] { color: #d99b00; }
+.favorite:not(:disabled):hover { background: var(--pale); }
+.favorite:disabled { opacity: .65; cursor: default; }
+.favoriteMessage:not(:empty) { margin-bottom: .35rem; }
 .hero p, .row p, .review time { color: var(--muted); }
 .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem; }
 .card { min-width: 0; display: grid; align-content: start; gap: .85rem; padding: clamp(1rem, 3vw, 1.4rem); background: white; border: 1px solid var(--line); border-radius: 16px; }
@@ -10,6 +32,14 @@
 .facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .55rem 1rem; margin: 0; align-items: baseline; }
 .facts dt { font-weight: 700; }
 .facts dd { margin: 0; white-space: pre-wrap; }
+.partnerships { display: grid; gap: .55rem; padding-top: .85rem; border-top: 1px solid var(--line); }
+.partnerships h3, .partnerships h4 { margin: 0; overflow-wrap: anywhere; }
+.partnershipSource { color: var(--muted); font-size: .875rem; }
+.partnershipList { display: grid; gap: .65rem; list-style: none; margin: 0; padding: 0; }
+.partnershipList li { display: grid; gap: .45rem; padding: .75rem; border-radius: 8px; background: var(--paper); }
+.partnershipBenefit { color: var(--green); font-weight: 750; white-space: pre-wrap; }
+.partnershipList .facts { grid-template-columns: minmax(0, 1fr); gap: .2rem; }
+.partnershipList .facts dd + dt { margin-top: .25rem; }
 .map { position: relative; min-height: 250px; background: var(--pale); border-radius: 10px; overflow: hidden; isolation: isolate; }
 .mapCanvas, .mapStatus { position: absolute; inset: 0; }
 .mapCanvas { z-index: 0; }

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { loadKakaoMaps, position, type MapConnection } from "./kakao-map";
+import { useConsumer } from "./consumer/consumer-state";
 import { clearCurrentLocation, getCurrentLocation, type CurrentLocation } from "./current-location";
 import {
   categories, categoryIcons, regions, restaurantsChanged, searchText, selectRestaurants, sortRestaurants,
@@ -17,6 +18,7 @@ const defaultSearch: RestaurantSearch = { kind: "all", label: "전체", center: 
 type RestaurantFeed = { status: "loading" } | { status: "error"; message: string }
   | { status: "ready"; restaurants: Restaurant[] };
 const noRestaurants: Restaurant[] = [];
+const noFavorites: string[] = [];
 type LocationOverlays = {
   marker: InstanceType<MapConnection["maps"]["CustomOverlay"]>;
   accuracy: InstanceType<MapConnection["maps"]["Circle"]>;
@@ -24,6 +26,12 @@ type LocationOverlays = {
 
 export default function Home() {
   const router = useRouter();
+  const { consumer, refresh: refreshFavorites } = useConsumer();
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
+  const favoriteIds = consumer.status === "ready" ? consumer.restaurantIds : noFavorites;
+  const favorites = useMemo(() => new Set(favoriteIds), [favoriteIds]);
+  const filterFavorites = favoritesOnly && consumer.status === "ready";
+  const activeFavoriteFilter = filterFavorites ? favorites : undefined;
   const mapElement = useRef<HTMLDivElement>(null);
   const request = useRef(0);
   const [connection, setConnection] = useState<MapConnection>();
@@ -42,6 +50,10 @@ export default function Home() {
   const [feed, setFeed] = useState<RestaurantFeed>({ status: "loading" });
   const [reload, setReload] = useState(0);
   const [status, setStatus] = useState("");
+
+  useEffect(() => {
+    if (consumer.status === "loading" || consumer.status === "guest") setFavoritesOnly(false);
+  }, [consumer.status]);
 
   useEffect(() => {
     if (!kakaoKey) return;
@@ -142,8 +154,9 @@ export default function Home() {
 
   const restaurants = feed.status === "ready" ? feed.restaurants : noRestaurants;
   const visible = useMemo(
-    () => selectRestaurants(restaurants, area, category, currentLocation),
-    [restaurants, area, category, currentLocation],
+    () => selectRestaurants(activeFavoriteFilter ? restaurants.filter(({ id }) => activeFavoriteFilter.has(id)) : restaurants,
+      area, category, currentLocation),
+    [restaurants, area, category, currentLocation, activeFavoriteFilter],
   );
   const results = sortRestaurants(visible, sort);
 
@@ -166,9 +179,14 @@ export default function Home() {
   useEffect(() => {
     if (!connection) return;
     const { maps, map } = connection;
+    const favoriteImage = favorites.size
+      ? new maps.MarkerImage("/favorite-marker.svg", new maps.Size(32, 36), { offset: new maps.Point(16, 35) })
+      : undefined;
     const markers = visible.map((restaurant) => {
+      const saved = favorites.has(restaurant.id);
       const marker = new maps.Marker({
-        position: position(maps, restaurant), title: restaurant.name, clickable: true,
+        position: position(maps, restaurant), title: saved ? `즐겨찾기 · ${restaurant.name}` : restaurant.name,
+        clickable: true, ...(saved && { image: favoriteImage }),
       });
       const select = () => router.push(`/restaurants/${restaurant.id}`);
       marker.setMap(map);
@@ -179,7 +197,7 @@ export default function Home() {
       };
     });
     return () => markers.forEach((remove) => remove());
-  }, [connection, router, visible]);
+  }, [connection, router, visible, favorites]);
 
   useEffect(() => () => {
     locationOverlays.current?.marker.setMap(null);
@@ -309,7 +327,17 @@ export default function Home() {
   return (
     <>
       <header className="site-header">
-        <div className="wrap brand"><span className="brand-icon" aria-hidden="true">🍴</span> 한끼, 여기</div>
+        <div className="wrap discovery-header">
+          <div className="brand"><span className="brand-icon" aria-hidden="true">🍴</span> 한끼, 여기</div>
+          <Link className="filter-chip consumer-account-link" href="/consumer">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none"
+              stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="12" cy="7" r="3.5" />
+              <path d="M5 21v-2a7 7 0 0 1 14 0v2" />
+            </svg>
+            {consumer.status === "ready" ? "마이페이지" : consumer.status === "guest" ? "소비자 로그인" : "소비자 계정"}
+          </Link>
+        </div>
       </header>
       <main className="wrap">
         <section className="intro" aria-labelledby="title">
@@ -343,6 +371,10 @@ export default function Home() {
             </button>
           ))}
         </div>
+        {consumer.status === "ready" && <button className="filter-chip favorites-filter" type="button"
+          aria-pressed={filterFavorites} onClick={() => setFavoritesOnly((value) => !value)}>즐겨찾기만 보기</button>}
+        {consumer.status === "error" && <p className="feedback" role="status">즐겨찾기 정보를 불러오지 못했어요.{" "}
+          <button type="button" onClick={() => refreshFavorites()}>다시 시도</button></p>}
         <div className="workspace">
           <section className="results" aria-labelledby="results-heading">
             <div className="results-heading">
@@ -371,7 +403,8 @@ export default function Home() {
                   </Link>
                 </li>
               ))}
-            </ul> : <p className="empty">{restaurants.length ? "검색 조건에 맞는 음식점이 없습니다." : "등록된 음식점이 없습니다"}</p>}
+            </ul> : <p className="empty">{filterFavorites && !favoriteIds.length ? "아직 즐겨찾기에 저장한 음식점이 없어요."
+              : restaurants.length ? "검색 조건에 맞는 음식점이 없습니다." : "등록된 음식점이 없습니다"}</p>}
           </section>
           <section className="map-panel" aria-label="카카오 지도">
             <div className="map-canvas" ref={mapElement} />

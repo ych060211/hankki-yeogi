@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { ConsumerAuthForm, consumerCredentials } from "../../consumer/auth-form";
+import { changeConsumerSession } from "../../consumer/consumer-state";
 import styles from "./detail.module.css";
 
 type Review = { id: string; nickname: string; rating: number; body: string; createdAt: string; mine: boolean };
@@ -23,7 +25,6 @@ export function Reviews({ id }: { id: string }) {
   const [loadingError, setLoadingError] = useState("");
   const [notice, setNotice] = useState<{ text: string; error?: boolean }>();
   const [pending, setPending] = useState(false);
-  const [register, setRegister] = useState(false);
   const [editing, setEditing] = useState<Review>();
   const [rating, setRating] = useState("5");
   const [body, setBody] = useState("");
@@ -65,14 +66,9 @@ export function Reviews({ id }: { id: string }) {
     }
   }
 
-  function authenticate(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const fields = new FormData(event.currentTarget);
+  function authenticate(fields: FormData, register: boolean) {
     void run(async () => {
-      await api("/api/consumer/session", "POST", {
-        action: register ? "register" : "login", nickname: fields.get("nickname"),
-        email: fields.get("email"), password: fields.get("password"),
-      });
+      await changeConsumerSession(consumerCredentials(fields, register));
       return register ? "소비자 계정을 만들었어요." : "로그인했어요.";
     });
   }
@@ -93,7 +89,7 @@ export function Reviews({ id }: { id: string }) {
   }
 
   return (
-    <section className={styles.card} aria-labelledby="visit-reviews">
+    <section id="visit-reviews-section" className={styles.card} aria-labelledby="visit-reviews" tabIndex={-1}>
       <div className={styles.row}>
         <h2 id="visit-reviews">방문 후기</h2>
         {feed && <p>{feed.average === null ? "아직 별점이 없어요" : `★ ${feed.average.toFixed(1)} / 5`} · {feed.count}개</p>}
@@ -106,7 +102,7 @@ export function Reviews({ id }: { id: string }) {
           <div className={styles.row}>
             <p>{feed.nickname}님</p>
             <button type="button" disabled={pending} onClick={() => void run(async () => {
-              await api("/api/consumer/session", "POST", { action: "logout" });
+              await changeConsumerSession({ action: "logout" });
               clearEditor();
               return "로그아웃했어요.";
             })}>로그아웃</button>
@@ -123,18 +119,8 @@ export function Reviews({ id }: { id: string }) {
           </form>}
         </>
       ) : (
-        <form className={styles.form} onSubmit={authenticate} aria-label={register ? "소비자 회원가입" : "소비자 로그인"}>
-          <p>방문 후기를 작성하려면 소비자 계정으로 로그인해 주세요.</p>
-          {register && <label>공개 닉네임<input name="nickname" required minLength={2} maxLength={30} /></label>}
-          <label>이메일<input name="email" type="email" autoComplete="email" required maxLength={254} /></label>
-          <label>비밀번호<input name="password" type="password" autoComplete={register ? "new-password" : "current-password"} required minLength={12} maxLength={128} /></label>
-          <div className={styles.actions}>
-            <button className={styles.primary} disabled={pending}>{register ? "계정 만들기" : "소비자 로그인"}</button>
-            <button type="button" disabled={pending} onClick={() => { setRegister(!register); setNotice(undefined); }}>
-              {register ? "로그인으로 돌아가기" : "소비자 회원가입"}
-            </button>
-          </div>
-        </form>
+        <ConsumerAuthForm pending={pending} onSubmit={authenticate} onModeChange={() => setNotice(undefined)}
+          prompt="후기와 즐겨찾기를 이용하려면 소비자 계정으로 로그인해 주세요." />
       ))}
       {feed?.reviews.length === 0 && <p>등록된 방문 후기가 없어요.</p>}
       {feed?.reviews.map((review) => <article className={styles.review} key={review.id}>
