@@ -3,21 +3,21 @@
 .heading, .actions, .meta, .filters { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem .85rem; }
 .heading { justify-content: space-between; margin-bottom: 1rem; }
 .lead, .meta, .help { color: var(--muted); }
-.section { display: grid; gap: 1rem; min-width: 0; margin-block: 1rem; padding: clamp(1rem, 3vw, 1.4rem); background: white; border: 1px solid var(--line); border-radius: 16px; }
+.section { display: grid; gap: 1rem; min-width: 0; margin-block: 1rem; padding: clamp(1rem, 3vw, 1.4rem); background: var(--card); border: 1px solid var(--line); border-radius: 16px; }
 .section h2 { font-size: 1.25rem; }
 .search { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0; }
 .search input { flex: 1 1 15rem; }
 .filters { margin-bottom: 1rem; }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); gap: 1rem; margin: 0; padding: 0; list-style: none; }
-.card { min-width: 0; overflow: hidden; background: white; border: 1px solid var(--line); border-radius: 16px; }
+.card { min-width: 0; overflow: hidden; background: var(--card); border: 1px solid var(--line); border-radius: 16px; }
 .cardLink { display: block; height: 100%; }
 .cardLink:hover h2, .cardLink:hover h3 { text-decoration: underline; }
-.cardLink:focus-visible { outline: 3px solid #458e7b; outline-offset: -3px; }
+.cardLink:focus-visible { outline: 3px solid var(--primary); outline-offset: -3px; }
 .cardImage { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; background: var(--pale); }
 .cardBody { display: grid; gap: .45rem; padding: 1rem; overflow-wrap: anywhere; }
 .cardBody h2, .cardBody h3 { margin: 0; font-size: 1.2rem; }
 .meta { font-size: .875rem; gap: .25rem .65rem; }
-.role { color: var(--green); font-weight: 750; }
+.role { color: var(--primary); font-weight: 750; }
 .excerpt { line-height: 1.5; }
 .more { margin-top: 1rem; }
 .article { max-width: 780px; margin-inline: auto; }
@@ -31,13 +31,13 @@
 .form { display: grid; gap: 1rem; width: 100%; max-width: 780px; margin-inline: auto; }
 .form fieldset { display: grid; gap: .8rem; margin: 0; padding: 0; border: 0; min-width: 0; }
 .form label { display: grid; gap: .35rem; font-weight: 650; }
-.field { min-width: 0; min-height: 44px; padding: .55rem .75rem; border: 1px solid var(--line); border-radius: 8px; background: white; color: var(--ink); font: inherit; }
+.field { min-width: 0; min-height: 44px; padding: .55rem .75rem; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--ink); font: inherit; }
 .form select { appearance: auto; width: 100%; }
 .form textarea { resize: vertical; }
 .attachments { display: grid; gap: .65rem; margin: 0; padding: 0; list-style: none; }
 .attachments li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .65rem; align-items: start; padding: .6rem; border: 1px solid var(--line); border-radius: 8px; }
 .thumbnail { width: 72px; height: 64px; object-fit: cover; background: var(--pale); }
 .thumbnailActions { display: grid; gap: .45rem; min-width: 0; }
-.primary { color: white; background: var(--green); border-color: var(--green); }
-.primary:hover { color: var(--green); background: var(--pale); }
+.primary { color: white; background: var(--primary); border-color: var(--primary); }
+.primary:hover { color: var(--primary); background: var(--pale); }
 .error { color: #822d23; overflow-wrap: anywhere; }

@@ -26,7 +26,7 @@ export default async function RestaurantPage({ params }: { params: Promise<{ id:
     ` as Detail[];
   } catch {
     return <main className={`wrap ${styles.main}`}>
-      <Link href="/">음식점 탐색</Link>
+      <Link href="/explore">음식점 탐색</Link>
       <h1>음식점 상세 정보</h1>
       <p role="alert">데이터베이스에서 음식점 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.</p>
     </main>;
@@ -40,7 +40,7 @@ export default async function RestaurantPage({ params }: { params: Promise<{ id:
     <>
       <header className="site-header"><div className="wrap brand"><Link className={styles.brand} href="/">한끼, 여기</Link></div></header>
       <main className={`wrap ${styles.main}`}>
-        <Link className={styles.back} href="/">음식점 탐색</Link>
+        <Link className={styles.back} href="/explore">음식점 탐색</Link>
         <div className={styles.hero}>
           <p>{restaurant.category}</p>
           <FavoriteButton key={id} restaurantId={restaurant.id} name={restaurant.name} />

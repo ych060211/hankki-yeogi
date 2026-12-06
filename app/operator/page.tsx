@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { categories, categoryIcons, notifyRestaurantsChanged } from "../restaurants";
 import { MineJournal } from "../food-journal/journal-management";
 import { clearJournalAccountDrafts, notifyOperatorJournalSession } from "../food-journal/journal-drafts";
-import { journalReturnPath } from "../food-journal/model";
+import { accountReturnPath, preferAccount } from "../login/return-path";
 import { isCalendarDate, partnershipFields, type Partnership } from "../partnerships";
 import { PartnershipEditor, type PartnershipDraft, type PartnershipEditorState } from "./partnership-editor";
 import styles from "./operator.module.css";
@@ -67,7 +67,7 @@ export default function OperatorPage() {
 
   useEffect(() => {
     let active = true;
-    setReturnTo(journalReturnPath(new URLSearchParams(window.location.search).get("returnTo")));
+    setReturnTo(accountReturnPath(new URLSearchParams(window.location.search).get("returnTo")));
     api<{ email: string | null }>("session").then((session) => {
       if (!active) return;
       setEmail(session.email);
@@ -79,6 +79,12 @@ export default function OperatorPage() {
     });
     return () => { active = false; partnershipRead.current?.abort(); };
   }, []);
+
+  useEffect(() => {
+    if (email && window.location.hash === "#restaurant-editor") {
+      document.getElementById("restaurant-editor")?.scrollIntoView();
+    }
+  }, [email]);
 
   async function run(task: () => Promise<void>) {
     setPending(true);
@@ -96,9 +102,10 @@ export default function OperatorPage() {
         action: authMode, email: values.get("email"), password: values.get("password"),
       });
       setEmail(session.email);
+      preferAccount("operator");
       notifyOperatorJournalSession();
       setNotice({ text: authMode === "login" ? "로그인했어요." : "운영자 계정을 만들었어요." });
-      const destination = journalReturnPath(new URLSearchParams(window.location.search).get("returnTo"));
+      const destination = accountReturnPath(new URLSearchParams(window.location.search).get("returnTo"));
       if (destination) {
         router.replace(destination);
         return;
@@ -217,7 +224,7 @@ export default function OperatorPage() {
           <div><h1>음식점 등록·관리</h1>{email && <p>{email}</p>}</div>
           <div className={styles.actions}>
             <Link className="filter-chip" href="/login">계정 유형 선택</Link>
-            {returnTo && email && <Link className="filter-chip" href={returnTo}>저널 작성 화면으로 돌아가기</Link>}
+            {returnTo && email && <Link className="filter-chip" href={returnTo} onClick={() => preferAccount("operator")}>{returnTo.startsWith("/food-journal/") ? "저널 작성 화면으로 돌아가기" : "둘러보기로 돌아가기"}</Link>}
             {email && <button type="button" disabled={pending} onClick={() => void run(async () => {
               const session = await api<{ accountId: string | null }>("session", "POST", { action: "logout" });
               clearJournalAccountDrafts("operator", session.accountId);

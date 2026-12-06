@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { journalReturnPath } from "../food-journal/model";
+import { accountReturnPath } from "./return-path";
 import { accountOptions } from "./account-options";
 import styles from "./login.module.css";
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ returnTo?: string }> }) {
-  const returnTo = journalReturnPath((await searchParams).returnTo);
+  const returnTo = accountReturnPath((await searchParams).returnTo);
   return <>
     <header className="site-header">
       <div className="wrap brand"><Link className={styles.brand} href="/">한끼, 여기</Link></div>
@@ -19,7 +19,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           </Link>
         </li>)}
       </ul>
-      <Link className="filter-chip" href="/">로그인 없이 둘러보기</Link>
+      <Link className="filter-chip" href={returnTo === "/" ? "/" : "/explore"}>로그인 없이 둘러보기</Link>
     </main>
   </>;
 }

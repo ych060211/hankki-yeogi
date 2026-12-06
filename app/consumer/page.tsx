@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { categoryIcons, type Restaurant } from "../restaurants";
 import { MineJournal } from "../food-journal/journal-management";
-import { journalReturnPath } from "../food-journal/model";
+import { accountReturnPath, preferAccount } from "../login/return-path";
 import detail from "../restaurants/[id]/detail.module.css";
 import { ConsumerAuthForm, consumerCredentials } from "./auth-form";
 import { changeConsumerSession, useConsumer } from "./consumer-state";
@@ -57,7 +57,7 @@ function SavedRestaurants({ ids }: { ids: string[] }) {
       {notice && <p role="status">{notice}</p>}
       {!hasFavorites ? <>
         <p>아직 즐겨찾기에 저장한 음식점이 없어요.</p>
-        <div><Link className="filter-chip" href="/">음식점 탐색</Link></div>
+        <div><Link className="filter-chip" href="/explore">음식점 탐색</Link></div>
       </> : error ? <div className={detail.actions}>
         <p role="alert">음식점 정보를 불러오지 못했어요.</p>
         <button type="button" onClick={() => { setError(false); setRetry((value) => value + 1); }}>다시 시도</button>
@@ -96,7 +96,7 @@ export default function ConsumerPage() {
   const [returnTo, setReturnTo] = useState<string>();
 
   useEffect(() => {
-    setReturnTo(journalReturnPath(new URLSearchParams(window.location.search).get("returnTo")));
+    setReturnTo(accountReturnPath(new URLSearchParams(window.location.search).get("returnTo")));
   }, []);
 
   async function authenticate(body: object) {
@@ -106,8 +106,11 @@ export default function ConsumerPage() {
     setError("");
     try {
       await changeConsumerSession(body);
-      const destination = journalReturnPath(new URLSearchParams(window.location.search).get("returnTo"));
-      if (destination && "action" in body && body.action !== "logout") router.replace(destination);
+      const destination = accountReturnPath(new URLSearchParams(window.location.search).get("returnTo"));
+      if ("action" in body && body.action !== "logout") {
+        preferAccount("consumer");
+        if (destination) router.replace(destination);
+      }
     } catch (error) {
       setError(error instanceof Error ? error.message : "소비자 계정 요청에 실패했어요.");
     } finally {
@@ -120,9 +123,9 @@ export default function ConsumerPage() {
     <header className="site-header"><div className="wrap brand"><Link className={detail.brand} href="/">한끼, 여기</Link></div></header>
     <main className={`wrap ${detail.main} ${styles.page}`}>
       <nav className={detail.actions} aria-label="소비자 계정 탐색">
-        <Link className={detail.back} href="/">음식점 탐색</Link>
+        <Link className={detail.back} href="/explore">음식점 탐색</Link>
         <Link className={detail.back} href="/login">계정 유형 선택</Link>
-        {returnTo && consumer.status === "ready" && <Link className={detail.back} href={returnTo}>저널 작성 화면으로 돌아가기</Link>}
+        {returnTo && consumer.status === "ready" && <Link className={detail.back} href={returnTo} onClick={() => preferAccount("consumer")}>{returnTo.startsWith("/food-journal/") ? "저널 작성 화면으로 돌아가기" : "둘러보기로 돌아가기"}</Link>}
       </nav>
       <h1>소비자 마이페이지</h1>
       {error && <p className={detail.notice} role="alert" data-error>{error}</p>}

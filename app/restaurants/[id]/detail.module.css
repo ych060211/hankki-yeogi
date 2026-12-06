@@ -1,6 +1,6 @@
 .main { padding-block: 1.5rem 3rem; }
 .main p, .main dd { overflow-wrap: anywhere; word-break: keep-all; line-height: 1.6; }
-.main a, .back { color: var(--green); text-underline-offset: .2em; }
+.main a, .back { color: var(--primary); text-underline-offset: .2em; }
 .hero { margin-block: 1rem 1.25rem; }
 .heroTitle { display: flex; align-items: center; gap: .35rem; }
 .heroTitle h1 { min-width: 0; margin-block: .4rem; overflow-wrap: anywhere; }
@@ -26,7 +26,7 @@
 .favoriteMessage:not(:empty) { margin-bottom: .35rem; }
 .hero p, .row p, .review time { color: var(--muted); }
 .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem; }
-.card { min-width: 0; display: grid; align-content: start; gap: .85rem; padding: clamp(1rem, 3vw, 1.4rem); background: white; border: 1px solid var(--line); border-radius: 16px; }
+.card { min-width: 0; display: grid; align-content: start; gap: .85rem; padding: clamp(1rem, 3vw, 1.4rem); background: var(--card); border: 1px solid var(--line); border-radius: 16px; }
 .card h2 { font-size: 1.3rem; }
 .promotion { padding: .8rem 1rem; border-radius: 10px; background: var(--pale); white-space: pre-wrap; }
 .facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .55rem 1rem; margin: 0; align-items: baseline; }
@@ -37,7 +37,7 @@
 .partnershipSource { color: var(--muted); font-size: .875rem; }
 .partnershipList { display: grid; gap: .65rem; list-style: none; margin: 0; padding: 0; }
 .partnershipList li { display: grid; gap: .45rem; padding: .75rem; border-radius: 8px; background: var(--paper); }
-.partnershipBenefit { color: var(--green); font-weight: 750; white-space: pre-wrap; }
+.partnershipBenefit { color: var(--primary); font-weight: 750; white-space: pre-wrap; }
 .partnershipList .facts { grid-template-columns: minmax(0, 1fr); gap: .2rem; }
 .partnershipList .facts dd + dt { margin-top: .25rem; }
 .map { position: relative; min-height: 250px; background: var(--pale); border-radius: 10px; overflow: hidden; isolation: isolate; }
@@ -49,11 +49,11 @@
 .form { display: grid; gap: .65rem; max-width: 38rem; }
 .form label { display: grid; gap: .3rem; font-weight: 650; }
 .form input, .form textarea, .form select, .card button {
-  min-height: 42px; padding: .55rem .75rem; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: white; font: inherit;
+  min-height: 42px; padding: .55rem .75rem; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: var(--card); font: inherit;
 }
 .form select { appearance: auto; width: max-content; }
 .form textarea { resize: vertical; }
-.card .primary { background: var(--green); color: white; }
+.card .primary { background: var(--primary); color: white; }
 .card button:disabled { opacity: .65; }
 .notice { padding: .6rem .8rem; background: var(--pale); border-radius: 8px; }
 .notice[data-error=true] { background: #fbece9; color: #822d23; }

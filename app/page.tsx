@@ -1,435 +1,128 @@
-"use client";
-
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { loadKakaoMaps, position, type MapConnection } from "./kakao-map";
-import { useConsumer } from "./consumer/consumer-state";
 import { AccountLink } from "./login/account-link";
-import { clearCurrentLocation, getCurrentLocation, type CurrentLocation } from "./current-location";
-import {
-  categories, categoryIcons, regions, restaurantsChanged, searchText, selectRestaurants, sortRestaurants,
-  type Point, type Restaurant, type RestaurantSearch, type RestaurantSort,
-} from "./restaurants";
+import { LatestJournalPreview, LatestReviewPreview } from "./landing-stories";
+import { categories, categoryIcons } from "./restaurants";
+import styles from "./landing.module.css";
 
-const kakaoKey = process.env.NEXT_PUBLIC_KAKAO_JS_KEY?.trim();
-const defaultRegion = regions[0];
-const number = new Intl.NumberFormat("ko-KR");
-const defaultSearch: RestaurantSearch = { kind: "all", label: "전체", center: defaultRegion };
-type RestaurantFeed = { status: "loading" } | { status: "error"; message: string }
-  | { status: "ready"; restaurants: Restaurant[] };
-const noRestaurants: Restaurant[] = [];
-const noFavorites: string[] = [];
-type LocationOverlays = {
-  marker: InstanceType<MapConnection["maps"]["CustomOverlay"]>;
-  accuracy: InstanceType<MapConnection["maps"]["Circle"]>;
-};
+const menus = ["찌개 · 백반 · 비빔밥", "짜장 · 짬뽕 · 딤섬", "돈까스 · 라멘 · 덮밥",
+  "파스타 · 피자 · 버거", "떡볶이 · 김밥 · 튀김", "커피 · 베이커리 · 차"];
+const mission = [
+  ["공정한 음식점 탐색", "거리와 메뉴 가격을 중심으로 탐색"],
+  ["생활권 중심의 발견", "강의실과 집 근처에서 만나는 동네 음식점"],
+  ["골목 소상공인 상생", "제휴 혜택과 사장님이 직접 소개하는 가게 이야기"],
+];
+const ownerTools = [
+  ["음식점 정보 등록", "대표 메뉴, 가격, 위치와 영업 정보를 등록하세요."],
+  ["AI 소개문 초안 생성", "가게 정보를 토대로 홍보 소개문의 초안을 준비하세요."],
+  ["사장님 직접 검토·발행", "가게 소개를 검토하고 공개할 내용을 결정하세요."],
+  ["청년·상생 제휴 연계", "제휴 기관, 혜택, 적용 조건과 기간을 관리하세요."],
+];
 
-export default function Home() {
-  const router = useRouter();
-  const { consumer, refresh: refreshFavorites } = useConsumer();
-  const [favoritesOnly, setFavoritesOnly] = useState(false);
-  const favoriteIds = consumer.status === "ready" ? consumer.restaurantIds : noFavorites;
-  const favorites = useMemo(() => new Set(favoriteIds), [favoriteIds]);
-  const filterFavorites = favoritesOnly && consumer.status === "ready";
-  const activeFavoriteFilter = filterFavorites ? favorites : undefined;
-  const mapElement = useRef<HTMLDivElement>(null);
-  const request = useRef(0);
-  const [connection, setConnection] = useState<MapConnection>();
-  const [mapError, setMapError] = useState("");
-  const [mapReady, setMapReady] = useState(false);
-  const [query, setQuery] = useState("");
-  const [area, setArea] = useState<RestaurantSearch>(defaultSearch);
-  const [currentLocation, setCurrentLocation] = useState<CurrentLocation>();
-  const locationRequest = useRef(0);
-  const locating = useRef(false);
-  const locationOverlays = useRef<LocationOverlays>(undefined);
-  const [locationStatus, setLocationStatus] = useState<"idle" | "loading" | "error">("idle");
-  const [locationError, setLocationError] = useState("");
-  const [category, setCategory] = useState<(typeof categories)[number] | "전체">("전체");
-  const [sort, setSort] = useState<RestaurantSort>("distance");
-  const [feed, setFeed] = useState<RestaurantFeed>({ status: "loading" });
-  const [reload, setReload] = useState(0);
-  const [status, setStatus] = useState("");
+function ExploreButton({ children = "음식점 탐색하기" }: { children?: string }) {
+  return <Link className={styles.primary} href="/explore">{children}<span aria-hidden="true"> →</span></Link>;
+}
 
-  useEffect(() => {
-    if (consumer.status === "loading" || consumer.status === "guest") setFavoritesOnly(false);
-  }, [consumer.status]);
+function JournalButton() {
+  return <Link className={styles.secondary} href="/food-journal">푸드 저널 둘러보기</Link>;
+}
 
-  useEffect(() => {
-    if (!kakaoKey) return;
-    const element = mapElement.current;
-    if (!element) return;
-    let active = true;
-    let cleanup: (() => void) | undefined;
-    const fail = (message: string) => {
-      if (!active) return;
-      setMapError(`${message} 네트워크 연결과 카카오 개발자 콘솔의 지도 사용 설정 및 SDK 도메인(${window.location.origin})을 확인해 주세요.`);
-    };
-
-    loadKakaoMaps(kakaoKey).then((maps) => {
-      if (!active) return;
-
-      let map: MapConnection["map"] | undefined;
-      let tileTimer: number | undefined;
-      const onTiles = () => {
-        if (!active) return;
-        window.clearTimeout(tileTimer);
-        setMapError("");
-        setMapReady(true);
-      };
-
-      const layout = () => {
-        if (!active || !element.clientWidth || !element.clientHeight) return;
-        if (map) {
-          const center = map.getCenter();
-          map.relayout();
-          map.setCenter(center);
-          return;
-        }
-        try {
-          map = new maps.Map(element, { center: position(maps, defaultRegion), level: 4 });
-          tileTimer = window.setTimeout(() => fail("지도 타일을 불러오지 못했어요."), 12000);
-          maps.event.addListener(map, "tilesloaded", onTiles);
-          setConnection({ maps, map });
-        } catch {
-          window.clearTimeout(tileTimer);
-          fail("지도 화면을 초기화하지 못했어요.");
-        }
-      };
-
-      const observer = new ResizeObserver(layout);
-      observer.observe(element);
-      cleanup = () => {
-        observer.disconnect();
-        window.clearTimeout(tileTimer);
-        if (map) maps.event.removeListener(map, "tilesloaded", onTiles);
-        element.replaceChildren();
-      };
-    }).catch((error: Error) => fail(error.message));
-
-    return () => {
-      active = false;
-      cleanup?.();
-    };
-  }, []);
-
-  useEffect(() => {
-    let controller: AbortController | undefined;
-    function refresh() {
-      controller?.abort();
-      controller = new AbortController();
-      const { signal } = controller;
-      void (async () => {
-        try {
-          const response = await fetch("/api/restaurants", { cache: "no-store", signal });
-          const data: { restaurants?: Restaurant[]; error?: string } = await response.json();
-          if (signal.aborted) return;
-          if (!response.ok || !Array.isArray(data.restaurants)) {
-            setFeed({ status: "error", message: data.error ?? "음식점 목록을 불러오지 못했습니다." });
-            return;
-          }
-          const next = data.restaurants;
-          setFeed((current) => current.status === "ready" && JSON.stringify(current.restaurants) === JSON.stringify(next)
-            ? current : { status: "ready", restaurants: next });
-        } catch {
-          if (!signal.aborted) {
-            setFeed({ status: "error", message: "음식점 목록을 불러오지 못했습니다. 연결을 확인해 주세요." });
-          }
-        }
-      })();
-    }
-
-    const channel = typeof BroadcastChannel === "undefined" ? undefined : new BroadcastChannel(restaurantsChanged);
-    channel?.addEventListener("message", refresh);
-    window.addEventListener("focus", refresh);
-    window.addEventListener("pageshow", refresh);
-    refresh();
-    return () => {
-      controller?.abort();
-      channel?.close();
-      window.removeEventListener("focus", refresh);
-      window.removeEventListener("pageshow", refresh);
-    };
-  }, [reload]);
-
-  const restaurants = feed.status === "ready" ? feed.restaurants : noRestaurants;
-  const visible = useMemo(
-    () => selectRestaurants(activeFavoriteFilter ? restaurants.filter(({ id }) => activeFavoriteFilter.has(id)) : restaurants,
-      area, category, currentLocation),
-    [restaurants, area, category, currentLocation, activeFavoriteFilter],
-  );
-  const results = sortRestaurants(visible, sort);
-
-  useEffect(() => {
-    if (!connection) return;
-    const { maps, map } = connection;
-    if (visible.length === 1) {
-      map.setLevel(4);
-      map.setCenter(position(maps, visible[0]));
-    } else if (visible.length > 1) {
-      const bounds = new maps.LatLngBounds();
-      visible.forEach((restaurant) => bounds.extend(position(maps, restaurant)));
-      map.setBounds(bounds);
-    } else {
-      map.setLevel(area.kind === "all" ? 4 : 7);
-      map.setCenter(position(maps, area.kind === "all" && currentLocation ? currentLocation : area.center));
-    }
-  }, [area, connection, currentLocation, visible]);
-
-  useEffect(() => {
-    if (!connection) return;
-    const { maps, map } = connection;
-    const favoriteImage = favorites.size
-      ? new maps.MarkerImage("/favorite-marker.svg", new maps.Size(32, 36), { offset: new maps.Point(16, 35) })
-      : undefined;
-    const markers = visible.map((restaurant) => {
-      const saved = favorites.has(restaurant.id);
-      const marker = new maps.Marker({
-        position: position(maps, restaurant), title: saved ? `즐겨찾기 · ${restaurant.name}` : restaurant.name,
-        clickable: true, ...(saved && { image: favoriteImage }),
-      });
-      const select = () => router.push(`/restaurants/${restaurant.id}`);
-      marker.setMap(map);
-      maps.event.addListener(marker, "click", select);
-      return () => {
-        maps.event.removeListener(marker, "click", select);
-        marker.setMap(null);
-      };
-    });
-    return () => markers.forEach((remove) => remove());
-  }, [connection, router, visible, favorites]);
-
-  useEffect(() => () => {
-    locationOverlays.current?.marker.setMap(null);
-    locationOverlays.current?.accuracy.setMap(null);
-    locationOverlays.current = undefined;
-  }, [connection]);
-
-  useEffect(() => {
-    if (!connection || !currentLocation) {
-      locationOverlays.current?.marker.setMap(null);
-      locationOverlays.current?.accuracy.setMap(null);
-      return;
-    }
-
-    const { maps, map } = connection;
-    const center = position(maps, currentLocation);
-    const radius = currentLocation.accuracyMeters;
-    const hasAccuracy = Number.isFinite(radius) && radius > 0;
-
-    if (!locationOverlays.current) {
-      const dot = document.createElement("div");
-      dot.className = "map-location-dot";
-      dot.setAttribute("aria-hidden", "true");
-      locationOverlays.current = {
-        marker: new maps.CustomOverlay({ position: center, content: dot, xAnchor: 0.5, yAnchor: 0.5, zIndex: 3 }),
-        accuracy: new maps.Circle({
-          center, radius: hasAccuracy ? radius : 1, strokeWeight: 1, strokeColor: "#2563eb",
-          strokeOpacity: 0.45, fillColor: "#2563eb", fillOpacity: 0.14,
-        }),
-      };
-    }
-    const { marker, accuracy } = locationOverlays.current;
-    marker.setPosition(center);
-    marker.setMap(map);
-    accuracy.setPosition(center);
-    if (hasAccuracy) accuracy.setRadius(radius);
-    accuracy.setMap(hasAccuracy ? map : null);
-    map.setCenter(center);
-  }, [connection, currentLocation]);
-
-  useEffect(() => () => {
-    locationRequest.current++;
-  }, []);
-
-  function changeArea(next: RestaurantSearch) {
-    setArea(next);
-    setStatus("");
-  }
-
-  function chooseRegion(region: (typeof regions)[number]) {
-    request.current++;
-    setQuery(region.name);
-    changeArea({ kind: "region", label: region.name, center: region, term: searchText(region.name), preset: region });
-  }
-
-  async function search(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const label = query.trim();
-    const token = ++request.current;
-    if (!label) {
-      changeArea(defaultSearch);
-      return;
-    }
-    const term = searchText(label);
-    const preset = regions.find((region) => [region.name, region.address].some((value) => searchText(value) === term));
-    if (preset) {
-      chooseRegion(preset);
-      return;
-    }
-
-    const nameSearch: RestaurantSearch = { kind: "name", label, term, center: area.center };
-    if (restaurants.some((restaurant) => searchText(restaurant.name).includes(term))) {
-      changeArea(nameSearch);
-      return;
-    }
-
-    setStatus("지역을 찾는 중이에요…");
-    try {
-      const params = new URLSearchParams({ query: label, addressOnly: "1" });
-      const response = await fetch(`/api/regions?${params}`);
-      const result: { point?: Point | null; error?: string } = await response.json();
-      if (token !== request.current) return;
-      changeArea(result.point && response.ok ? { kind: "region", label, term, center: result.point } : nameSearch);
-      if (!response.ok) setStatus(result.error ?? "지역 검색에 실패했어요.");
-    } catch {
-      if (token !== request.current) return;
-      changeArea(nameSearch);
-      setStatus("지역 검색에 실패했어요. 잠시 후 다시 시도해 주세요.");
-    }
-  }
-
-  async function locate() {
-    if (locating.current) return;
-    locating.current = true;
-    const token = ++locationRequest.current;
-    setLocationStatus("loading");
-    setLocationError("");
-    try {
-      const point = await getCurrentLocation();
-      if (token !== locationRequest.current) return;
-      setCurrentLocation(point);
-      setSort("distance");
-      setLocationStatus("idle");
-    } catch (error) {
-      if (token !== locationRequest.current) return;
-      setCurrentLocation(undefined);
-      setLocationStatus("error");
-      setLocationError(error instanceof Error ? error.message : "현재 위치를 확인하지 못했어요. 다시 시도해 주세요.");
-    } finally {
-      locating.current = false;
-    }
-  }
-
-  function toggleLocation() {
-    if (currentLocation) {
-      clearCurrentLocation();
-      setCurrentLocation(undefined);
-      return;
-    }
-    void locate();
-  }
-
-  const mapMessage = !kakaoKey
-    ? "지도 연결에 필요한 NEXT_PUBLIC_KAKAO_JS_KEY가 설정되지 않았어요."
-    : mapError;
-
-  return (
-    <>
-      <header className="site-header">
-        <div className="wrap discovery-header">
-          <div className="brand"><span className="brand-icon" aria-hidden="true">🍴</span> 한끼, 여기</div>
+export default function LandingPage() {
+  return <main className={styles.landing}>
+    <section className={styles.hero} id="home" aria-labelledby="hero-title">
+      <div className={styles.heroTop}>
+        <img className={styles.awning} src="/storefront/awning.svg" alt="" fetchPriority="high" />
+        <header className={styles.header}>
+          <Link className={styles.wordmark} href="/"><span className="brand-icon" aria-hidden="true">🍴</span>
+            <span>한끼, 여기<small>우리 동네 맛있는 발견</small></span>
+          </Link>
+          <nav aria-label="주요 메뉴">
+            <Link href="/" aria-current="page">홈</Link><Link href="/explore">음식점 탐색</Link>
+            <Link href="/food-journal">푸드 저널</Link><a href="#mission">서비스 소개</a>
+          </nav>
           <AccountLink />
-        </div>
-      </header>
-      <main className="wrap">
-        <section className="intro" aria-labelledby="title">
-          <h1 id="title">오늘은 어디서 한 끼?</h1>
+        </header>
+      </div>
+      <div className={styles.window}>
+        <div className={styles.reflections} aria-hidden="true"><i /><i /></div>
+        <div className={styles.open} aria-hidden="true"><i /><span>● OPEN</span></div>
+        <div className={styles.headline}>
+          <span className={styles.badge}>우리 동네 골목 맛집 플랫폼</span>
+          <h1 id="hero-title">오늘 한 끼, 여기 어때?</h1>
           <p>동네 음식점을 발견하고 우리 가게를 알리는 곳</p>
-        </section>
-        <form className="search" onSubmit={search}>
-          <label className="visually-hidden" htmlFor="region">음식점 또는 지역 검색</label>
-          <input id="region" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="음식점 이름 또는 지역 이름" maxLength={100} />
-          <button className="primary" type="submit" disabled={feed.status === "loading"}>검색</button>
-          <button type="button" aria-pressed={Boolean(currentLocation)} disabled={locationStatus === "loading"} onClick={toggleLocation}><span aria-hidden="true">◎</span> {locationStatus === "loading" ? "위치 확인 중…" : currentLocation ? "현재 위치 해제" : "현재 위치"}</button>
-        </form>
-        <div className="discovery-actions">
-          <div className="quick-links" role="group" aria-label="빠른 지역 선택">
-            {regions.map((region) => (
-              <button className="filter-chip" key={region.name} type="button"
-                aria-pressed={area.kind === "region" && area.preset?.name === region.name} onClick={() => chooseRegion(region)}>
-                <span aria-hidden="true">📍</span> {region.name}
-              </button>
-            ))}
-          </div>
-          <div className="quick-links">
-            <Link className="filter-chip" href="/food-journal">푸드 저널</Link>
-            <Link className="filter-chip management-chip" href="/operator">
-              <span aria-hidden="true">🏪</span> 음식점 등록·관리
-            </Link>
-          </div>
+          <p>우리 동네 작은 가게들과 더 가까워지는 정갈한 미식 탐색.<br className={styles.desktopBreak} />
+            골목 속 숨겨진 맛있는 이야기와 따뜻한 한 그릇을 만납니다.</p>
+          <div className={styles.actions}><ExploreButton /><JournalButton /></div>
         </div>
-        <p className="feedback" role="status">{status}</p>
-        <div className="categories" role="group" aria-label="음식 카테고리">
-          {(["전체", ...categories] as const).map((item) => (
-            <button className="filter-chip" key={item} type="button" aria-pressed={category === item} onClick={() => setCategory(item)}>
-              {item !== "전체" && <span aria-hidden="true">{categoryIcons[item]}</span>} {item}
-            </button>
-          ))}
+        <div className={styles.dining} aria-hidden="true">
+          <img src="/storefront/left.webp" alt="" /><img src="/storefront/right.webp" alt="" />
         </div>
-        {consumer.status === "ready" && <button className="filter-chip favorites-filter" type="button"
-          aria-pressed={filterFavorites} onClick={() => setFavoritesOnly((value) => !value)}>즐겨찾기만 보기</button>}
-        {consumer.status === "error" && <p className="feedback" role="status">즐겨찾기 정보를 불러오지 못했어요.{" "}
-          <button type="button" onClick={() => refreshFavorites()}>다시 시도</button></p>}
-        <div className="workspace">
-          <section className="results" aria-labelledby="results-heading">
-            <div className="results-heading">
-              <div><h2 id="results-heading">{area.label} 음식점</h2>{feed.status === "ready" && <p>{results.length}곳 · {currentLocation ? "현재 위치" : area.kind === "region" ? area.label : area.center === defaultRegion ? defaultRegion.name : "선택 지역"} 기준 직선거리</p>}</div>
-              <label><span className="visually-hidden">정렬</span>
-                <select value={sort} onChange={(event) => setSort(event.target.value as RestaurantSort)}>
-                  <option value="distance">거리순</option>
-                  <option value="price-asc">가격 낮은순</option>
-                  <option value="price-desc">가격 높은순</option>
-                </select>
-              </label>
-            </div>
-            {feed.status === "loading" ? <p className="empty" role="status">음식점 목록을 불러오는 중입니다.</p>
-            : feed.status === "error" ? <div className="empty"><p role="alert">{feed.message}</p><button type="button" onClick={() => { setFeed({ status: "loading" }); setReload(reload + 1); }}>다시 시도</button></div>
-            : results.length ? <ul>
-              {results.map((restaurant) => (
-                <li key={restaurant.id}>
-                  <Link className="restaurant" href={`/restaurants/${restaurant.id}`}>
-                    <span className="restaurant-icon" aria-hidden="true">{categoryIcons[restaurant.category]}</span>
-                    <span className="restaurant-info">
-                      <strong>{restaurant.name}</strong>
-                      <span className="detail">{restaurant.category} · {restaurant.address}</span>
-                      <span>{restaurant.menu} · {number.format(restaurant.price)}원</span>
-                    </span>
-                    <span className="distance">{restaurant.distance < 1 ? `${Math.round(restaurant.distance * 1000)} m` : `${restaurant.distance.toFixed(1)} km`}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul> : <p className="empty">{filterFavorites && !favoriteIds.length ? "아직 즐겨찾기에 저장한 음식점이 없어요."
-              : restaurants.length ? "검색 조건에 맞는 음식점이 없습니다." : "등록된 음식점이 없습니다"}</p>}
-          </section>
-          <section className="map-panel" aria-label="카카오 지도">
-            <div className="map-canvas" ref={mapElement} />
-            {(!mapReady || mapMessage) && (
-              <div className="map-placeholder">
-                <div className="map-notice" role={mapMessage ? "alert" : "status"}>
-                  <span aria-hidden="true">◎</span>
-                  <strong>{mapMessage ? "지도를 표시할 수 없어요" : "카카오맵을 불러오는 중이에요"}</strong>
-                  {mapMessage && <p>{mapMessage}</p>}
-                </div>
-              </div>
-            )}
-            {mapReady && !mapMessage && (
-              <div className="map-label">{area.label}</div>
-            )}
-            <div className="map-location-controls">
-              <div className="map-location-status" role="status">
-                {locationStatus === "loading" ? "현재 위치를 확인하는 중이에요…" : locationError}
-              </div>
-              {mapReady && !mapMessage && (
-                <button className="filter-chip" type="button" disabled={locationStatus === "loading"} onClick={locate}>
-                  <span aria-hidden="true">◎</span> {locationStatus === "error" ? "현재 위치 다시 시도" : "현재 위치로 이동"}
-                </button>
-              )}
-            </div>
-          </section>
+      </div>
+      <div className={styles.counter}>
+        <span>● &nbsp; HANKKI YEOGI DINING STOREFRONT</span><span>정갈한 동네 미식 큐레이션　·　소상공인 상생 플랫폼</span>
+      </div>
+    </section>
+
+    <section className={styles.section} id="mission">
+      <div className={`wrap ${styles.split}`}>
+        <div>
+          <h2>우리 동네의 작은 맛집들,<br /><em>진짜 이야기를 만나는 방법</em></h2>
+          <p>발걸음 닿는 거리와 정직한 한 그릇의 가격으로 숨은 동네 맛집을 발견합니다.</p>
+          <p>내 위치 기준 거리와 도보 길찾기, 대표 메뉴와 가격으로 골목의 작은 가게를 찾아보세요.</p>
+          <ExploreButton>가까운 음식점 보기</ExploreButton>
         </div>
-      </main>
-    </>
-  );
+        <ul className={styles.mission}>{mission.map(([title, description]) => <li key={title}><strong>{title}</strong><p>{description}</p></li>)}</ul>
+      </div>
+    </section>
+
+    <section className={`${styles.section} ${styles.cardSection}`} id="food-categories">
+      <div className="wrap">
+        <h2>오늘의 메뉴를 발견해 보세요</h2>
+        <p>원하는 카테고리를 선택해 동네 음식점을 찾아보세요.</p>
+        <ul className={styles.categories}>{categories.map((category, index) => <li key={category}>
+          <Link href={{ pathname: "/explore", query: { category } }}>
+            <span aria-hidden="true">{categoryIcons[category]}</span><strong>{category}</strong><small>{menus[index]}</small>
+          </Link>
+        </li>)}</ul>
+      </div>
+    </section>
+
+    <section className={`${styles.section} ${styles.discovery}`} id="discovery-preview">
+      <div className={`wrap ${styles.split}`}>
+        <div><h2>오늘은 어디서 한 끼?</h2><p>음식점과 지역을 검색하고, 지도에서 가까운 가게를 찾아보세요.</p></div>
+        <div className={styles.actions}><ExploreButton /></div>
+      </div>
+    </section>
+
+    <section className={`${styles.section} ${styles.cardSection}`} id="stories">
+      <div className="wrap">
+        <h2>골목의 맛과 이야기를 만나보세요</h2>
+        <div className={styles.storyGrid}>
+          <div className={styles.story}><h3>방문 후기</h3><p>음식점 상세에서 실제 방문 후기를 읽고, 방문한 가게에 후기를 남겨보세요.</p>
+            <LatestReviewPreview />
+            <div className={styles.storyActions}><ExploreButton>방문 후기 탐색하기</ExploreButton></div></div>
+          <div className={styles.story}><h3>캠퍼스 &amp; 동네 푸드 저널</h3><p>소비자와 사장님이 방문 경험, 메뉴 이야기와 가게 소식을 함께 나눕니다.</p>
+            <LatestJournalPreview />
+            <div className={styles.storyActions}><JournalButton /></div></div>
+        </div>
+      </div>
+    </section>
+
+    <section className={`${styles.section} ${styles.owners}`} id="for-owners">
+      <div className="wrap"><h2>사장님의 가게를 동네에 알려보세요</h2>
+        <ul className={styles.ownerTools}>{ownerTools.map(([title, description]) => <li key={title}><strong>{title}</strong><p>{description}</p></li>)}</ul>
+        <Link className={styles.secondary} href="/operator">사장님 서비스 이용하기</Link>
+      </div>
+    </section>
+
+    <section className={`${styles.section} ${styles.cardSection}`}>
+      <div className={`wrap ${styles.receipt}`}><h2>당신의 한 끼가 우리 동네를 잇습니다</h2>
+        <p>새로운 동네 맛집을 발견하고, 정성껏 준비한 한 끼의 이야기를 만나보세요.</p>
+        <div className={styles.actions}><ExploreButton /><JournalButton /></div>
+      </div>
+    </section>
+    <footer className={styles.footer}><div className="wrap">
+      <Link className={styles.wordmark} href="/">한끼, 여기</Link>
+      <a href="#mission">서비스 소개</a><Link href="/explore">음식점 찾기</Link><a href="#for-owners">가게 등록 안내</a>
+    </div></footer>
+  </main>;
 }
