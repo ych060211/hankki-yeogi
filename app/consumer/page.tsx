@@ -108,7 +108,10 @@ export default function ConsumerPage() {
   return <>
     <header className="site-header"><div className="wrap brand"><Link className={detail.brand} href="/">한끼, 여기</Link></div></header>
     <main className={`wrap ${detail.main} ${styles.page}`}>
-      <Link className={detail.back} href="/">음식점 탐색</Link>
+      <nav className={detail.actions} aria-label="소비자 계정 탐색">
+        <Link className={detail.back} href="/">음식점 탐색</Link>
+        <Link className={detail.back} href="/login">계정 유형 선택</Link>
+      </nav>
       <h1>소비자 마이페이지</h1>
       {error && <p className={detail.notice} role="alert" data-error>{error}</p>}
       {consumer.status === "loading" && <p role="status">소비자 계정을 확인하는 중이에요…</p>}

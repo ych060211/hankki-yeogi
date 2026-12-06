@@ -16,7 +16,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .site-header { border-bottom: 1px solid var(--line); background: white; }
 .discovery-header { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
 .discovery-header .brand { white-space: nowrap; }
-.consumer-account-link { flex-shrink: 0; font-size: .875rem; }
+.account-link { flex-shrink: 0; font-size: .875rem; }
 .brand { display: flex; gap: .65rem; align-items: center; min-height: 66px; font-size: 1.2rem; font-weight: 800; letter-spacing: -.045em; }
 .brand-icon { display: grid; place-items: center; border-radius: 12px; width: 36px; height: 36px; background: var(--green); color: white; }
 .intro { margin: 2.25rem 0 1.5rem; }
@@ -92,7 +92,7 @@ select { appearance: none; padding-right: 2rem; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (max-width: 740px) {
   .wrap { width: calc(100% - 32px); }
-  .consumer-account-link { padding-inline: .65rem; }
+  .account-link { padding-inline: .65rem; }
   .workspace { grid-template-columns: minmax(0, 1fr); }
   .map-panel { grid-row: 1; min-height: 320px; }
   .search button { padding-inline: .55rem; }

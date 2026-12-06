@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { loadKakaoMaps, position, type MapConnection } from "./kakao-map";
 import { useConsumer } from "./consumer/consumer-state";
+import { AccountLink } from "./login/account-link";
 import { clearCurrentLocation, getCurrentLocation, type CurrentLocation } from "./current-location";
 import {
   categories, categoryIcons, regions, restaurantsChanged, searchText, selectRestaurants, sortRestaurants,
@@ -329,14 +330,7 @@ export default function Home() {
       <header className="site-header">
         <div className="wrap discovery-header">
           <div className="brand"><span className="brand-icon" aria-hidden="true">🍴</span> 한끼, 여기</div>
-          <Link className="filter-chip consumer-account-link" href="/consumer">
-            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none"
-              stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-              <circle cx="12" cy="7" r="3.5" />
-              <path d="M5 21v-2a7 7 0 0 1 14 0v2" />
-            </svg>
-            {consumer.status === "ready" ? "마이페이지" : consumer.status === "guest" ? "소비자 로그인" : "소비자 계정"}
-          </Link>
+          <AccountLink />
         </div>
       </header>
       <main className="wrap">

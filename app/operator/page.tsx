@@ -202,14 +202,17 @@ export default function OperatorPage() {
       <main className={`wrap ${styles.main}`}>
         <div className={styles.heading}>
           <div><h1>음식점 등록·관리</h1>{email && <p>{email}</p>}</div>
-          {email && <button type="button" disabled={pending} onClick={() => void run(async () => {
-            await api("session", "POST", { action: "logout" });
-            setEmail(null);
-            setRestaurants(undefined);
-            setListError("");
-            reset();
-            setNotice({ text: "로그아웃했어요." });
-          })}>로그아웃</button>}
+          <div className={styles.actions}>
+            <Link className="filter-chip" href="/login">계정 유형 선택</Link>
+            {email && <button type="button" disabled={pending} onClick={() => void run(async () => {
+              await api("session", "POST", { action: "logout" });
+              setEmail(null);
+              setRestaurants(undefined);
+              setListError("");
+              reset();
+              setNotice({ text: "로그아웃했어요." });
+            })}>로그아웃</button>}
+          </div>
         </div>
         {notice && <p className={styles.notice} role={notice.error ? "alert" : "status"} data-error={notice.error}>{notice.text}</p>}
         {email === undefined ? <p role="status">로그인 상태를 확인하는 중이에요…</p> : email === null ? (
