@@ -1,8 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { categories, categoryIcons, notifyRestaurantsChanged } from "../restaurants";
+import { MineJournal } from "../food-journal/journal-management";
+import { clearJournalAccountDrafts, notifyOperatorJournalSession } from "../food-journal/journal-drafts";
+import { journalReturnPath } from "../food-journal/model";
 import { isCalendarDate, partnershipFields, type Partnership } from "../partnerships";
 import { PartnershipEditor, type PartnershipDraft, type PartnershipEditorState } from "./partnership-editor";
 import styles from "./operator.module.css";
@@ -33,6 +37,7 @@ async function api<T>(path: string, method = "GET", data?: object, signal?: Abor
 }
 
 export default function OperatorPage() {
+  const router = useRouter();
   const [email, setEmail] = useState<string | null>();
   const [authMode, setAuthMode] = useState<"login" | "register">("login");
   const [restaurants, setRestaurants] = useState<Restaurant[]>();
@@ -43,6 +48,7 @@ export default function OperatorPage() {
   const [notice, setNotice] = useState<Notice>();
   const [listError, setListError] = useState("");
   const [addressMatch, setAddressMatch] = useState("");
+  const [returnTo, setReturnTo] = useState<string>();
   const [partnerships, setPartnerships] = useState<PartnershipEditorState>(emptyPartnerships);
   const partnershipRead = useRef<AbortController>(null);
   const draftId = useRef(0);
@@ -61,6 +67,7 @@ export default function OperatorPage() {
 
   useEffect(() => {
     let active = true;
+    setReturnTo(journalReturnPath(new URLSearchParams(window.location.search).get("returnTo")));
     api<{ email: string | null }>("session").then((session) => {
       if (!active) return;
       setEmail(session.email);
@@ -89,7 +96,13 @@ export default function OperatorPage() {
         action: authMode, email: values.get("email"), password: values.get("password"),
       });
       setEmail(session.email);
+      notifyOperatorJournalSession();
       setNotice({ text: authMode === "login" ? "로그인했어요." : "운영자 계정을 만들었어요." });
+      const destination = journalReturnPath(new URLSearchParams(window.location.search).get("returnTo"));
+      if (destination) {
+        router.replace(destination);
+        return;
+      }
       await refresh();
     });
   }
@@ -204,8 +217,11 @@ export default function OperatorPage() {
           <div><h1>음식점 등록·관리</h1>{email && <p>{email}</p>}</div>
           <div className={styles.actions}>
             <Link className="filter-chip" href="/login">계정 유형 선택</Link>
+            {returnTo && email && <Link className="filter-chip" href={returnTo}>저널 작성 화면으로 돌아가기</Link>}
             {email && <button type="button" disabled={pending} onClick={() => void run(async () => {
-              await api("session", "POST", { action: "logout" });
+              const session = await api<{ accountId: string | null }>("session", "POST", { action: "logout" });
+              clearJournalAccountDrafts("operator", session.accountId);
+              notifyOperatorJournalSession();
               setEmail(null);
               setRestaurants(undefined);
               setListError("");
@@ -321,6 +337,7 @@ export default function OperatorPage() {
             </section>
           </div>
         )}
+        {email && <MineJournal role="operator" />}
       </main>
     </>
   );

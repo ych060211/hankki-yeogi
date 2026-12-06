@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { RestaurantJournal } from "../../food-journal/journal-feed";
 import { database } from "../../lib/operator";
 import { seoulDate, type Partnership } from "../../partnerships";
 import { isValidPoint, type Restaurant } from "../../restaurants";
@@ -63,6 +64,7 @@ export default async function RestaurantPage({ params }: { params: Promise<{ id:
             {isValidPoint(restaurant) && <a className={styles.back} href={mapLink} target="_blank" rel="noreferrer">카카오맵에서 위치 보기</a>}
           </section>
         </div>
+        <RestaurantJournal key={id} restaurantId={id} />
         <Reviews key={id} id={id} />
       </main>
     </>

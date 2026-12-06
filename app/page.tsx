@@ -353,9 +353,12 @@ export default function Home() {
               </button>
             ))}
           </div>
-          <Link className="filter-chip management-chip" href="/operator">
-            <span aria-hidden="true">🏪</span> 음식점 등록·관리
-          </Link>
+          <div className="quick-links">
+            <Link className="filter-chip" href="/food-journal">푸드 저널</Link>
+            <Link className="filter-chip management-chip" href="/operator">
+              <span aria-hidden="true">🏪</span> 음식점 등록·관리
+            </Link>
+          </div>
         </div>
         <p className="feedback" role="status">{status}</p>
         <div className="categories" role="group" aria-label="음식 카테고리">

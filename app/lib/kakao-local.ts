@@ -2,10 +2,10 @@ import "server-only";
 
 type KakaoDocument = { x: string; y: string; address_name?: string; road_address?: { address_name: string } | null };
 
-export async function lookup(kind: "address" | "keyword", query: string, key: string, signal: AbortSignal) {
+export async function lookup(kind: "address" | "keyword", query: string, key: string, signal: AbortSignal, request = fetch) {
   const url = new URL(`https://dapi.kakao.com/v2/local/search/${kind}.json`);
   url.search = new URLSearchParams({ query, size: "1" }).toString();
-  const response = await fetch(url, {
+  const response = await request(url, {
     headers: { Authorization: `KakaoAK ${key}` },
     cache: "no-store",
     signal,

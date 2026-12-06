@@ -1,8 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { categoryIcons, type Restaurant } from "../restaurants";
+import { MineJournal } from "../food-journal/journal-management";
+import { journalReturnPath } from "../food-journal/model";
 import detail from "../restaurants/[id]/detail.module.css";
 import { ConsumerAuthForm, consumerCredentials } from "./auth-form";
 import { changeConsumerSession, useConsumer } from "./consumer-state";
@@ -85,10 +88,16 @@ function SavedRestaurants({ ids }: { ids: string[] }) {
 }
 
 export default function ConsumerPage() {
+  const router = useRouter();
   const { consumer, refresh } = useConsumer();
   const inFlight = useRef(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const [returnTo, setReturnTo] = useState<string>();
+
+  useEffect(() => {
+    setReturnTo(journalReturnPath(new URLSearchParams(window.location.search).get("returnTo")));
+  }, []);
 
   async function authenticate(body: object) {
     if (inFlight.current) return;
@@ -97,6 +106,8 @@ export default function ConsumerPage() {
     setError("");
     try {
       await changeConsumerSession(body);
+      const destination = journalReturnPath(new URLSearchParams(window.location.search).get("returnTo"));
+      if (destination && "action" in body && body.action !== "logout") router.replace(destination);
     } catch (error) {
       setError(error instanceof Error ? error.message : "소비자 계정 요청에 실패했어요.");
     } finally {
@@ -111,6 +122,7 @@ export default function ConsumerPage() {
       <nav className={detail.actions} aria-label="소비자 계정 탐색">
         <Link className={detail.back} href="/">음식점 탐색</Link>
         <Link className={detail.back} href="/login">계정 유형 선택</Link>
+        {returnTo && consumer.status === "ready" && <Link className={detail.back} href={returnTo}>저널 작성 화면으로 돌아가기</Link>}
       </nav>
       <h1>소비자 마이페이지</h1>
       {error && <p className={detail.notice} role="alert" data-error>{error}</p>}
@@ -132,6 +144,7 @@ export default function ConsumerPage() {
           </div>
         </section>
         <SavedRestaurants ids={consumer.restaurantIds} />
+        <MineJournal role="consumer" />
       </>}
     </main>
   </>;

@@ -1,5 +1,9 @@
 import { lookup } from "../../lib/kakao-local";
+import { checkKakaoCaller, createKakaoLookup, KakaoLimitError, kakaoLimitResponse, limitedKakaoFetch } from "../../lib/kakao-request-limit";
 import { serverEnv } from "../../lib/server-env";
+
+export const runtime = "nodejs";
+const lookupOnce = createKakaoLookup<Awaited<ReturnType<typeof lookup>>>(45_000, () => true);
 
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
@@ -14,11 +18,16 @@ export async function GET(request: Request) {
   }
 
   try {
-    const signal = AbortSignal.timeout(8000);
-    const address = await lookup("address", query, key, signal);
-    const point = address ?? (params.get("addressOnly") === "1" ? null : await lookup("keyword", query, key, signal));
-    return Response.json({ point: point ? { lat: point.lat, lng: point.lng } : null });
-  } catch {
+    await checkKakaoCaller("regions");
+    const addressOnly = params.get("addressOnly") === "1";
+    const point = await lookupOnce(JSON.stringify([query, addressOnly]), async () => {
+      const signal = AbortSignal.timeout(8000);
+      const address = await lookup("address", query, key, signal, limitedKakaoFetch);
+      return address ?? (addressOnly ? null : await lookup("keyword", query, key, signal, limitedKakaoFetch));
+    });
+    return Response.json({ point: point ? { lat: point.lat, lng: point.lng } : null }, { headers: { "Cache-Control": "no-store" } });
+  } catch (error) {
+    if (error instanceof KakaoLimitError) return kakaoLimitResponse(error);
     return Response.json({ error: "카카오 지역 검색에 실패했어요. 잠시 후 다시 시도해 주세요." }, { status: 502 });
   }
 }

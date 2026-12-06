@@ -1,3 +1,4 @@
+import { checkKakaoCaller, createKakaoLookup, KakaoLimitError, kakaoLimitResponse, limitedKakaoFetch } from "../../lib/kakao-request-limit";
 import { serverEnv } from "../../lib/server-env";
 import type { Point } from "../../restaurants";
 
@@ -17,13 +18,15 @@ const noRouteStatuses = new Set([
   "TOO_FAR_AWAY",
   "ROUTE_RESULT_NOT_FOUND",
 ]);
-const pendingRoutes = new Map<string, Promise<Response>>();
-let quotaRetryAt = 0;
+export const runtime = "nodejs";
+const lookupOnce = createKakaoLookup<Awaited<ReturnType<typeof lookupRoute>>>(8_000, ({ status }) => status === 200);
 
-function json(body: object, status = 200, retryAfter?: number) {
-  const headers = new Headers({ "Cache-Control": "no-store" });
-  if (retryAfter !== undefined) headers.set("Retry-After", String(retryAfter));
-  return Response.json(body, { status, headers });
+function result(body: object, status = 200) {
+  return { body, status };
+}
+
+function json(body: object, status = 200) {
+  return Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 }
 
 function isPoint(value: unknown): value is Point {
@@ -36,24 +39,20 @@ function isPoint(value: unknown): value is Point {
 async function lookupRoute(url: URL, key: string) {
   const signal = AbortSignal.timeout(8000);
   try {
-    const response = await fetch(url, {
+    const response = await limitedKakaoFetch(url, {
       headers: { Authorization: `KakaoAK ${key}` },
       cache: "no-store",
       redirect: "error",
       signal,
     });
 
-    if (response.status === 429) {
-      quotaRetryAt = Date.now() + 30_000;
-      return json({ error: "도보 경로 조회 한도를 초과했어요. 잠시 후 다시 시도해 주세요." }, 429, 30);
-    }
     if (!response.ok) {
-      return json({ error: "카카오 도보 경로 조회에 실패했어요." }, 502);
+      return result({ error: "카카오 도보 경로 조회에 실패했어요." }, 502);
     }
 
     const body: KakaoWalkResponse = await response.json();
     if (noRouteStatuses.has(body?.status)) {
-      return json({ error: "이 출발지와 도착지 사이의 도보 경로를 찾을 수 없어요." }, 422);
+      return result({ error: "이 출발지와 도착지 사이의 도보 경로를 찾을 수 없어요." }, 422);
     }
 
     const { totalTime, totalDistance } = body?.route?.properties ?? {};
@@ -62,7 +61,7 @@ async function lookupRoute(url: URL, key: string) {
       || !Number.isFinite(totalTime) || totalTime < 0
       || !Number.isFinite(totalDistance) || totalDistance < 0
       || !Array.isArray(legs)) {
-      return json({ error: "카카오 도보 경로 응답 형식이 올바르지 않아요." }, 502);
+      return result({ error: "카카오 도보 경로 응답 형식이 올바르지 않아요." }, 502);
     }
 
     const path: Point[] = [];
@@ -73,7 +72,7 @@ async function lookupRoute(url: URL, key: string) {
             ? { lat: pair[1], lng: pair[0] }
             : null;
           if (!isPoint(point)) {
-            return json({ error: "카카오 도보 경로 응답 형식이 올바르지 않아요." }, 502);
+            return result({ error: "카카오 도보 경로 응답 형식이 올바르지 않아요." }, 502);
           }
           const previous = path[path.length - 1];
           if (previous?.lat !== point.lat || previous?.lng !== point.lng) path.push(point);
@@ -82,14 +81,15 @@ async function lookupRoute(url: URL, key: string) {
     }
 
     if (path.length === 0) {
-      return json({ error: "이 출발지와 도착지 사이의 도보 경로를 찾을 수 없어요." }, 422);
+      return result({ error: "이 출발지와 도착지 사이의 도보 경로를 찾을 수 없어요." }, 422);
     }
-    return json({ distanceMeters: totalDistance, durationSeconds: totalTime, path });
-  } catch {
+    return result({ distanceMeters: totalDistance, durationSeconds: totalTime, path });
+  } catch (error) {
+    if (error instanceof KakaoLimitError) throw error;
     if (signal.aborted) {
-      return json({ error: "도보 경로 조회 시간이 초과됐어요. 다시 시도해 주세요." }, 504);
+      return result({ error: "도보 경로 조회 시간이 초과됐어요. 다시 시도해 주세요." }, 504);
     }
-    return json({ error: "카카오 도보 경로 응답을 처리할 수 없어요." }, 502);
+    return result({ error: "카카오 도보 경로 응답을 처리할 수 없어요." }, 502);
   }
 }
 
@@ -109,11 +109,6 @@ export async function POST(request: Request) {
     return json({ error: "도보 경로 조회 서비스 설정이 필요해요." }, 503);
   }
 
-  const retryAfter = Math.ceil((quotaRetryAt - Date.now()) / 1000);
-  if (retryAfter > 0) {
-    return json({ error: "도보 경로 조회 한도를 초과했어요. 잠시 후 다시 시도해 주세요." }, 429, retryAfter);
-  }
-
   const url = new URL("https://dapi.kakao.com/v2/routing/walk");
   url.search = new URLSearchParams({
     start_x: String(origin.lng),
@@ -122,11 +117,12 @@ export async function POST(request: Request) {
     end_y: String(destination.lat),
   }).toString();
 
-  // Share only in-flight lookups and release their coordinates on completion.
-  const routeKey = url.search;
-  const pending = pendingRoutes.get(routeKey) ?? lookupRoute(url, key).finally(() => {
-    pendingRoutes.delete(routeKey);
-  });
-  pendingRoutes.set(routeKey, pending);
-  return (await pending).clone();
+  try {
+    await checkKakaoCaller("walking");
+    const { body, status } = await lookupOnce(url.search, () => lookupRoute(url, key));
+    return json(body, status);
+  } catch (error) {
+    if (error instanceof KakaoLimitError) return kakaoLimitResponse(error);
+    return json({ error: "카카오 도보 경로 조회에 실패했어요." }, 502);
+  }
 }

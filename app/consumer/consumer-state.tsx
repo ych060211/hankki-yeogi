@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { clearJournalAccountDrafts } from "../food-journal/journal-drafts";
 
 const path = "/api/consumer/favorites";
 export const sessionChanged = "hankki-consumer-session-changed";
@@ -16,6 +17,7 @@ export async function changeConsumerSession(body: object) {
   });
   const data = await response.json().catch(() => null);
   if (!response.ok) throw new Error(data?.error ?? "소비자 계정 요청에 실패했어요.");
+  if ("action" in body && body.action === "logout") clearJournalAccountDrafts("consumer", data?.accountId);
   window.dispatchEvent(new CustomEvent(sessionChanged, { detail: typeof data?.nickname === "string" }));
   notifyOtherTabs(sessionChanged);
 }

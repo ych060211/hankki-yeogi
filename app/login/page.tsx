@@ -1,8 +1,10 @@
 import Link from "next/link";
+import { journalReturnPath } from "../food-journal/model";
 import { accountOptions } from "./account-options";
 import styles from "./login.module.css";
 
-export default function LoginPage() {
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ returnTo?: string }> }) {
+  const returnTo = journalReturnPath((await searchParams).returnTo);
   return <>
     <header className="site-header">
       <div className="wrap brand"><Link className={styles.brand} href="/">한끼, 여기</Link></div>
@@ -11,7 +13,7 @@ export default function LoginPage() {
       <h1>계정 유형 선택</h1>
       <ul className={styles.options}>
         {accountOptions.map(({ href, title, description }) => <li key={href}>
-          <Link className={styles.option} href={href}>
+          <Link className={styles.option} href={returnTo ? { pathname: href, query: { returnTo } } : href}>
             <strong>{title}</strong>
             <span>{description}</span>
           </Link>

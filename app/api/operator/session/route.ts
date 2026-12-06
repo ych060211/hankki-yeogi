@@ -7,7 +7,7 @@ export async function GET() {
   try {
     database();
     const operator = await currentOperator();
-    return operatorResponse({ email: operator?.email ?? null });
+    return operatorResponse({ email: operator?.email ?? null, accountId: operator?.id ?? null });
   } catch (error) {
     return operatorFailure(error);
   }
@@ -17,8 +17,9 @@ export async function POST(request: Request) {
   try {
     const body = await readOperatorForm(request);
     if (body.action === "logout") {
+      const operator = await currentOperator().catch(() => null);
       await endSession();
-      return operatorResponse({ email: null });
+      return operatorResponse({ email: null, accountId: operator?.id ?? null });
     }
     if (body.action !== "login" && body.action !== "register") {
       throw new OperatorError(400, "계정 요청을 확인해 주세요.");

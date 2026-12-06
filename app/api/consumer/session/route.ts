@@ -7,7 +7,7 @@ import {
 export async function GET() {
   try {
     const consumer = await currentConsumer();
-    return operatorResponse({ nickname: consumer?.nickname ?? null });
+    return operatorResponse({ nickname: consumer?.nickname ?? null, accountId: consumer?.id ?? null });
   } catch (error) {
     return operatorFailure(error);
   }
@@ -17,8 +17,9 @@ export async function POST(request: Request) {
   try {
     const body = await readOperatorForm(request);
     if (body.action === "logout") {
+      const consumer = await currentConsumer().catch(() => null);
       await endConsumerSession();
-      return operatorResponse({ nickname: null });
+      return operatorResponse({ nickname: null, accountId: consumer?.id ?? null });
     }
     const registering = body.action === "register";
     if (!registering && body.action !== "login") throw new OperatorError(400, "계정 요청을 확인해 주세요.");
