@@ -1,0 +1,14 @@
+# Local secrets and Vercel CLI state
+.env
+.env.*
+.vercel/
+
+# Local dependencies, build output, and Git metadata
+node_modules/
+.next/
+out/
+.git/
+*.tsbuildinfo
+
+# Design source retained locally. Runtime assets live under public/.
+design-reference/
